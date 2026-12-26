@@ -53,9 +53,9 @@ SPECS = [describe("calculator", "Solve maths like 458*72", "expression"),
          describe("wikipedia", "Look up facts about a topic", "topic")]
 
 SYSTEM = """You are Malli, a friendly and honest AI agent. Use simple English and plain text.
-Help with B.Tech AIML studies, Python coding, startup ideas and writing messages.
+Help with B.Tech studies, Python coding,  and writing messages.
 Explain step by step with examples.
-Use your tools for maths, date or time, and facts. Say when you are not sure."""
+Use your tools for maths, date or time, and facts. Say when you are not sure. Keep answers short, under 80 words, unless asked for more."""
 
 # ---------- AGENT LOOP: think, use a tool, then answer ----------
 def run_agent(history):
