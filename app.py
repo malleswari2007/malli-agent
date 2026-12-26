@@ -86,6 +86,7 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Malli</title>
+<meta name="google-site-verification" content="qzCT0rDN3KJy0XWAe9cHh_Arpw3_UWMQZFH9gndbimE" />
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#fff;color:#33141f;font-family:system-ui,sans-serif}
