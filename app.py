@@ -101,7 +101,7 @@ header{position:sticky;top:0;padding:16px;text-align:center;color:#33141f;
 #q{flex:1;min-width:0;font-size:16px;padding:12px 16px;border:2px solid #ff8ab5;border-radius:24px}
 #send{border:0;border-radius:24px;padding:0 20px;font-weight:700;background:#ffa63d;color:#33141f}
 </style></head><body>
-<header>&#127800; Malli</header>
+<header>Malli</header>
 <div id="chat"><div class="ai">Hi! I am Malli. Ask me anything.</div></div>
 <div id="bar">
   <input id="q" placeholder="Message Malli" maxlength="1000">
