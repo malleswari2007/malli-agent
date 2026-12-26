@@ -141,6 +141,19 @@ async function ask() {
 }
 $("send").onclick = ask;
 $("q").onkeydown = e => { if (e.key === "Enter") ask(); };
+function save() {
+  localStorage.setItem("malli", JSON.stringify(history.slice(-30)));
+}
+history = JSON.parse(localStorage.getItem("malli") || "[]");
+history.forEach(m => bubble(m.content, m.role === "user" ? "me" : "ai"));
+const go = async () => { await ask(); save(); };
+$("send").onclick = go;
+$("q").onkeydown = e => { if (e.key === "Enter") go(); };
+const fresh = document.createElement("button");
+fresh.textContent = "New chat";
+fresh.style.cssText = "float:right;font-size:14px";
+fresh.onclick = () => { localStorage.removeItem("malli"); location.reload(); };
+document.querySelector("header").appendChild(fresh);
 </script>"""
 
 @app.route("/")
