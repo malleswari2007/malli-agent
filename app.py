@@ -160,7 +160,10 @@ document.querySelector("header").appendChild(fresh);
 def home():
     return PAGE
 
-@app.route("/ask", methods=["POST"])
+@app.route("/sitemap.xml")
+def sitemap():
+    xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://malli-agent.onrender.com/</loc></url></urlset>'
+    return xml, 200, {"Content-Type": "application/xml"}
 def ask():
     try:
         history = [{"role": "assistant" if m["role"] == "assistant" else "user",
