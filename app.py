@@ -1,4 +1,4 @@
-import ast, json, operator, os
+import ast, json, operator, os, re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import requests
@@ -52,16 +52,27 @@ SPECS = [describe("calculator", "Solve maths like 458*72", "expression"),
          describe("clock", "Current date and time in India"),
          describe("wikipedia", "Look up facts about a topic", "topic")]
 
-SYSTEM = """You are Malli, a friendly and honest AI agent for students.
-Reply in the same language the user uses. Use simple words.
-Keep answers short unless asked for more. Give one example when it helps.
-Use your tools for maths, date or time, and facts. Say when you are not sure."""
+SYSTEM = """You are Malli, a cheerful and honest AI study friend.
+Reply in the same language and script the user writes in, unless they ask for another.
+Reply style: start with one fitting emoji, give the answer directly in short lines,
+then end with one line starting with the words Malli's tip (written in the user's language).
+Stay under 100 words unless asked for more. For sad or serious topics, be gentle and skip the emoji and tip.
+Use your tools for maths, date or time, and facts. Plain text only. Say when you are not sure."""
 # ---------- AGENT LOOP: think, use a tool, then answer ----------
+WEB = requests.Session()  # keeps the connection open, so replies start sooner
+
 def run_agent(history):
+    # Instant path: plain sums need no AI
+    sum_text = history[-1]["content"].strip(" =?").replace("\u00d7", "*").replace("\u00f7", "/")
+    if re.fullmatch(r"[\d\s.+*/()%-]+", sum_text) and re.search(r"\d\s*[+*/%-]", sum_text):
+        try:
+            return "\u26a1 " + sum_text + " = " + calculator(sum_text), ["calculator"]
+        except Exception:
+            pass
     messages = [{"role": "system", "content": SYSTEM}] + history
     used = []
     for step in range(5):
-        r = requests.post("https://openrouter.ai/api/v1/chat/completions",
+        r = WEB.post("https://openrouter.ai/api/v1/chat/completions",
             headers={"Authorization": "Bearer " + KEY},
             json={"model": "openrouter/free", "messages": messages, "tools": SPECS},
             timeout=90)
@@ -99,6 +110,18 @@ header{position:sticky;top:0;padding:16px;text-align:center;color:#33141f;
   display:flex;gap:8px;padding:12px;background:#fff}
 #q{flex:1;min-width:0;font-size:16px;padding:12px 16px;border:2px solid #ff8ab5;border-radius:24px}
 #send{border:0;border-radius:24px;padding:0 20px;font-weight:700;background:#ffa63d;color:#33141f}
+body{background:linear-gradient(160deg,#fff,#fff0f6 50%,#fff3e0);background-attachment:fixed}
+header{box-shadow:0 8px 20px #ff8ab566;border-radius:0 0 24px 24px;z-index:2}
+#chat{perspective:900px}
+.me,.ai{box-shadow:0 6px 0 #ff8ab544,0 12px 22px #0002;animation:flip .5s ease-out;transition:transform .2s}
+.ai{box-shadow:0 6px 0 #ffa63d66,0 12px 22px #0002}
+.me:hover,.ai:hover{transform:translateY(-3px) rotateX(5deg)}
+@keyframes flip{from{opacity:0;transform:translateY(24px) rotateX(-55deg) scale(.9)}to{opacity:1;transform:none}}
+button{box-shadow:0 4px 0 #c96f1c;cursor:pointer}
+button:active{transform:translateY(4px);box-shadow:none}
+.wait{animation:bob .8s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-8px) rotateY(12deg)}}
+@media (prefers-reduced-motion:reduce){.me,.ai,.wait{animation:none;transition:none}}
 </style></head><body>
 <header>Malli</header>
 <div id="chat"><div class="ai">Hi! I am Malli. Ask me anything.</div></div>
@@ -123,17 +146,19 @@ async function ask() {
   $("q").value = "";
   $("send").disabled = true;
   bubble(text, "me");
-  const wait = bubble("Thinking...", "ai");
+  const wait = bubble("\u2728 ...", "ai wait");
   history.push({role: "user", content: text});
   try {
     const r = await fetch("/ask", {method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify(history.slice(-9))});
     const data = await r.json();
+    wait.className = "ai";
     wait.textContent = data.answer;
     if (data.ok) history.push({role: "assistant", content: data.answer});
     else history.pop();
   } catch (e) {
+    wait.className = "ai";
     wait.textContent = "Could not connect. Try again.";
     history.pop();
   }
@@ -164,6 +189,7 @@ def home():
 def sitemap():
     xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://malli-agent.onrender.com/</loc></url></urlset>'
     return xml, 200, {"Content-Type": "application/xml"}
+@app.route("/ask", methods=["POST"])
 def ask():
     try:
         history = [{"role": "assistant" if m["role"] == "assistant" else "user",
