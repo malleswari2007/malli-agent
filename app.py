@@ -6,7 +6,16 @@ from flask import Flask, request
 
 app = Flask(__name__)
 # Online: the key comes from the server settings. On your computer: from key.txt
-KEY = os.environ.get("OPENROUTER_API_KEY") or open("key.txt").read().strip()
+KEY = os.environ.get("OPENROUTER_API_KEY")
+GEMINI = os.environ.get("GEMINI_API_KEY")  # faster and better at Telugu
+if GEMINI:
+    KEY = GEMINI
+    URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    MODEL = "gemini-3.5-flash-lite"
+else:
+    KEY = KEY or open("key.txt").read().strip()
+    URL = "https://openrouter.ai/api/v1/chat/completions"
+    MODEL = "openrouter/free"
 
 # ---------- TOOLS ----------
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
@@ -58,6 +67,8 @@ Users often type Telugu or Hindi in English letters, for example "em chestunnav"
 Reply style: start with one fitting emoji, give the answer directly in short lines,
 then end with one line starting with the words Malli's tip (written in the user's language).
 Stay under 100 words unless asked for more. For sad or serious topics, be gentle and skip the emoji and tip.
+For greetings and casual chat, reply in one or two natural lines with no tip.
+Telugu in English letters example. User: em chestunnav? You: Neetho matladutunna! Nuvvu em chestunnav?
 Use your tools for maths, date or time, and facts. Plain text only. Say when you are not sure."""
 # ---------- AGENT LOOP: think, use a tool, then answer ----------
 WEB = requests.Session()  # keeps the connection open, so replies start sooner
@@ -73,10 +84,12 @@ def run_agent(history):
     messages = [{"role": "system", "content": SYSTEM}] + history
     used = []
     for step in range(5):
-        r = WEB.post("https://openrouter.ai/api/v1/chat/completions",
+        r = WEB.post(URL,
             headers={"Authorization": "Bearer " + KEY},
-            json={"model": "openrouter/free", "messages": messages, "tools": SPECS},
+            json={"model": MODEL, "messages": messages, "tools": SPECS},
             timeout=90)
+        if r.status_code != 200:
+            print("AI error", r.status_code, r.text[:500])
         msg = r.json()["choices"][0]["message"]
         if not msg.get("tool_calls"):
             return msg.get("content") or "Please ask again.", used
