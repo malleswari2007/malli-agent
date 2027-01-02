@@ -87,7 +87,27 @@ Use your tools for maths, date or time, and facts. Plain text only. Say when you
 # ---------- AGENT LOOP: think, use a tool, then answer ----------
 WEB = requests.Session()  # keeps the connection open, so replies start sooner
 
+PIC_WORDS = r"\b(pictures?|photos?|pics?|images?|diagrams?)\b"
+SHOW_WORDS = r"\b(show|send|give|display|chupinchu|chupinchandi|chupu|dikhao)\b"
+FILLER = r"\b(me|us|a|an|the|of|please|plz|can|you|i|want|to|see|ni|ka|ki)\b"
+
+def picture_request(text):
+    t = text.lower().strip(" ?.!")
+    if not re.search(PIC_WORDS, t):
+        return ""
+    if not (re.search(SHOW_WORDS, t) or re.search(PIC_WORDS + "$", t)):
+        return ""
+    for words in (PIC_WORDS, SHOW_WORDS, FILLER):
+        t = re.sub(words, " ", t)
+    return " ".join(t.split())
+
 def run_agent(history):
+    # Picture requests go straight to Wikipedia: fast and reliable
+    topic = picture_request(history[-1]["content"])
+    if topic:
+        url = picture(topic)
+        if url.startswith("https://upload.wikimedia.org/"):
+            return "\U0001f5bc " + topic.title() + "\nIMG: " + url, ["picture"]
     # Instant path: plain sums need no AI
     sum_text = history[-1]["content"].strip(" =?").replace("\u00d7", "*").replace("\u00f7", "/")
     if re.fullmatch(r"[\d\s.+*/()%-]+", sum_text) and re.search(r"\d\s*[+*/%-]", sum_text):
