@@ -49,7 +49,18 @@ def wikipedia(topic=""):
     pages = r.json().get("query", {}).get("pages", {})
     return next(iter(pages.values()))["extract"][:1500] if pages else "Nothing found"
 
-TOOLS = {"calculator": calculator, "clock": clock, "wikipedia": wikipedia}
+def picture(topic=""):
+    r = requests.get("https://en.wikipedia.org/w/api.php", timeout=20,
+        headers={"User-Agent": "MalliAgent/1.0 (student project)"},
+        params={"action": "query", "format": "json", "generator": "search",
+                "gsrsearch": topic, "gsrlimit": 1, "prop": "pageimages",
+                "piprop": "thumbnail", "pithumbsize": 500})
+    for page in r.json().get("query", {}).get("pages", {}).values():
+        if "thumbnail" in page:
+            return page["thumbnail"]["source"]
+    return "No picture found"
+
+TOOLS = {"calculator": calculator, "clock": clock, "wikipedia": wikipedia, "picture": picture}
 
 def describe(name, text, arg=None):
     props = {arg: {"type": "string"}} if arg else {}
@@ -57,7 +68,8 @@ def describe(name, text, arg=None):
             "parameters": {"type": "object", "properties": props,
                            "required": list(props)}}}
 
-SPECS = [describe("calculator", "Solve maths like 458*72", "expression"),
+SPECS = [describe("picture", "Show a photo or diagram of a topic. Give the topic in English", "topic"),
+         describe("calculator", "Solve maths like 458*72", "expression"),
          describe("clock", "Current date and time in India"),
          describe("wikipedia", "Look up facts about a topic", "topic")]
 
@@ -70,6 +82,7 @@ then end with one line starting with the words Malli's tip (written in the user'
 Stay under 100 words unless asked for more. For sad or serious topics, be gentle and skip the emoji and tip.
 For greetings and casual chat, reply in one or two natural lines with no tip.
 Telugu in English letters example. User: em chestunnav? You: Neetho matladutunna! Nuvvu em chestunnav?
+When the user asks for a photo, picture or diagram, use the picture tool. It is shown automatically, so never type the link.
 Use your tools for maths, date or time, and facts. Plain text only. Say when you are not sure."""
 # ---------- AGENT LOOP: think, use a tool, then answer ----------
 WEB = requests.Session()  # keeps the connection open, so replies start sooner
@@ -93,7 +106,11 @@ def run_agent(history):
             print("AI error", r.status_code, r.text[:500])
         msg = r.json()["choices"][0]["message"]
         if not msg.get("tool_calls"):
-            return msg.get("content") or "Please ask again.", used
+            text = msg.get("content") or "Please ask again."
+            for m in messages:
+                if isinstance(m, dict) and m.get("role") == "tool" and str(m.get("content")).startswith("https://upload.wikimedia.org/"):
+                    text += "\nIMG: " + m["content"]
+            return text, used
         messages.append(msg)
         for call in msg["tool_calls"]:
             name = call["function"]["name"]
@@ -262,6 +279,25 @@ const buttons = [open];
 buttons.forEach(b => b.style.cssText = "margin:0 8px 6px 0;padding:8px 14px;border:2px solid #ff8ab5;border-radius:20px;background:#fff");
 panel.append(...buttons, area);
 $("chat").before(panel);
+// ---------- PICTURES ----------
+function showPictures(d) {
+  const parts = d.textContent.split("\\nIMG: ");
+  if (parts.length < 2) return;
+  d.textContent = parts.shift();
+  parts.forEach(p => {
+    const url = p.split("\\n")[0].trim();
+    if (!url.startsWith("https://upload.wikimedia.org/")) return;
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "Picture from Wikipedia";
+    img.style.cssText = "display:block;max-width:100%;margin-top:10px;border-radius:12px";
+    d.appendChild(img);
+  });
+}
+new MutationObserver(() => $("chat").querySelectorAll(".ai:not(.wait)").forEach(d => {
+  if (d.textContent.includes("\\nIMG: ")) showPictures(d);
+})).observe($("chat"), {childList: true, subtree: true, attributes: true});
+$("chat").querySelectorAll(".ai").forEach(showPictures);
 </script>"""
 
 @app.route("/")
