@@ -193,6 +193,44 @@ fresh.textContent = "New chat";
 fresh.style.cssText = "float:right;font-size:14px";
 fresh.onclick = () => { localStorage.removeItem("malli"); location.reload(); };
 document.querySelector("header").appendChild(fresh);
+// ---------- VOICE ----------
+const bar = $("bar");
+const lang = document.createElement("select");
+[["en-IN","EN"],["te-IN","తె"],["hi-IN","हि"]].forEach(([v, t]) => lang.add(new Option(t, v)));
+lang.setAttribute("aria-label", "Voice language");
+const mic = document.createElement("button");
+mic.textContent = "\\ud83c\\udfa4";
+mic.setAttribute("aria-label", "Speak");
+[lang, mic].forEach(x => x.style.cssText = "border:2px solid #ff8ab5;border-radius:20px;background:#fff;padding:0 8px");
+bar.prepend(lang, mic);
+
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const clean = text.split("(Tools used")[0].replace(/\\p{Extended_Pictographic}/gu, "");
+  const u = new SpeechSynthesisUtterance(clean);
+  u.lang = /[\\u0C00-\\u0C7F]/.test(clean) ? "te-IN" : /[\\u0900-\\u097F]/.test(clean) ? "hi-IN" : "en-IN";
+  speechSynthesis.speak(u);
+}
+
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+mic.onclick = () => {
+  if (!Rec) { bubble("Voice input works in Chrome.", "ai"); return; }
+  if ($("send").disabled) return;
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  const rec = new Rec();
+  rec.lang = lang.value;
+  mic.textContent = "\\ud83d\\udd34";
+  rec.onresult = async e => {
+    $("q").value = e.results[0][0].transcript;
+    await go();
+    const last = $("chat").lastElementChild;
+    if (last) speak(last.textContent);
+  };
+  rec.onerror = () => bubble("I could not hear you. Allow the microphone and try again.", "ai");
+  rec.onend = () => { mic.textContent = "\\ud83c\\udfa4"; };
+  rec.start();
+};
 </script>"""
 
 @app.route("/")
