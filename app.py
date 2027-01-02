@@ -165,7 +165,7 @@ async function ask() {
   try {
     const r = await fetch("/ask", {method: "POST",
       headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(history.slice(-9))});
+      body: JSON.stringify(withNotes())});
     const data = await r.json();
     wait.className = "ai";
     wait.textContent = data.answer;
@@ -231,6 +231,36 @@ mic.onclick = () => {
   rec.onend = () => { mic.textContent = "\\ud83c\\udfa4"; };
   rec.start();
 };
+// ---------- STUDY NOTES ----------
+function withNotes() {
+  const notes = (localStorage.getItem("malliNotes") || "").trim();
+  if (!notes) return history.slice(-9);
+  return [{role: "user", content: "My study notes. Use them for study questions, and say if the answer is not in them:\\n" + notes}]
+    .concat(history.slice(-8));
+}
+const panel = document.createElement("div");
+panel.style.cssText = "max-width:600px;margin:auto;padding:8px 12px";
+const open = document.createElement("button");
+const area = document.createElement("textarea");
+area.rows = 6;
+area.maxLength = 7500;
+area.placeholder = "Paste your notes here. They stay saved in this browser.";
+area.style.cssText = "display:none;width:100%;margin-top:8px;padding:10px;font:inherit;border:2px solid #ff8ab5;border-radius:12px";
+area.value = localStorage.getItem("malliNotes") || "";
+area.oninput = () => localStorage.setItem("malliNotes", area.value);
+open.textContent = "My notes";
+open.onclick = () => { area.style.display = area.style.display === "none" ? "block" : "none"; };
+const buttons = [open];
+[["Quiz me", "Quiz me from my notes. Ask one question and wait for my answer."],
+ ["5-mark answer", "Write a 5-mark exam answer from my notes on: "]].forEach(([name, text]) => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.onclick = () => { $("q").value = text; $("q").focus(); };
+  buttons.push(b);
+});
+buttons.forEach(b => b.style.cssText = "margin:0 8px 6px 0;padding:8px 14px;border:2px solid #ff8ab5;border-radius:20px;background:#fff");
+panel.append(...buttons, area);
+$("chat").before(panel);
 </script>"""
 
 @app.route("/")
@@ -245,7 +275,7 @@ def sitemap():
 def ask():
     try:
         history = [{"role": "assistant" if m["role"] == "assistant" else "user",
-                    "content": str(m["content"])[:3000]} for m in request.get_json()[-9:]]
+                    "content": str(m["content"])[:8000]} for m in request.get_json()[-9:]]
         answer, used = run_agent(history)
         if used:
             answer += "\n\n(Tools used: " + ", ".join(used) + ")"
