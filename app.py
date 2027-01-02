@@ -322,6 +322,15 @@ function showPictures(d) {
     const url = p.split("\\n")[0].trim();
     if (!/^https:\\/\\/[a-z.-]+\\.wikimedia\\.org\\//.test(url)) return;
     const img = document.createElement("img");
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "Loading picture... (tap to open)";
+    link.style.display = "block";
+    d.appendChild(link);
+    img.onload = () => { link.textContent = "Open picture"; d.scrollIntoView({block: "center"}); };
+    img.onerror = () => { link.textContent = "Picture did not load here. Tap to open it."; img.remove(); };
     img.src = url;
     img.alt = "Picture from Wikipedia";
     img.style.cssText = "display:block;max-width:100%;margin-top:10px;border-radius:12px";
