@@ -50,14 +50,27 @@ def wikipedia(topic=""):
     return next(iter(pages.values()))["extract"][:1500] if pages else "Nothing found"
 
 def picture(topic=""):
-    r = requests.get("https://en.wikipedia.org/w/api.php", timeout=20,
-        headers={"User-Agent": "MalliAgent/1.0 (student project)"},
-        params={"action": "query", "format": "json", "generator": "search",
-                "gsrsearch": topic, "gsrlimit": 1, "prop": "pageimages",
-                "piprop": "thumbnail", "pithumbsize": 500})
-    for page in r.json().get("query", {}).get("pages", {}).values():
-        if "thumbnail" in page:
-            return page["thumbnail"]["source"]
+    # Wikimedia asks apps to say who they are, with a contact link
+    ua = {"User-Agent": "MalliAgent/1.0 (https://malli-agent.onrender.com; student project)"}
+    searches = [
+        ("https://en.wikipedia.org/w/api.php",
+         {"gsrsearch": topic, "prop": "pageimages", "piprop": "thumbnail", "pithumbsize": 500}),
+        ("https://commons.wikimedia.org/w/api.php",
+         {"gsrsearch": "filetype:bitmap " + topic, "gsrnamespace": 6,
+          "prop": "imageinfo", "iiprop": "url", "iiurlwidth": 500}),
+    ]
+    for url, extra in searches:
+        try:
+            params = {"action": "query", "format": "json", "generator": "search", "gsrlimit": 5}
+            r = requests.get(url, headers=ua, timeout=20, params={**params, **extra})
+            pages = r.json().get("query", {}).get("pages", {}).values()
+            for page in sorted(pages, key=lambda p: p.get("index", 99)):
+                found = page.get("thumbnail", {}).get("source") or (page.get("imageinfo") or [{}])[0].get("thumburl")
+                if found and re.match(r"https://[a-z.-]+\.wikimedia\.org/", found):
+                    return found
+            print("No picture from", url, r.status_code, r.text[:300])
+        except Exception as e:
+            print("Picture error", url, e)
     return "No picture found"
 
 TOOLS = {"calculator": calculator, "clock": clock, "wikipedia": wikipedia, "picture": picture}
@@ -106,8 +119,9 @@ def run_agent(history):
     topic = picture_request(history[-1]["content"])
     if topic:
         url = picture(topic)
-        if url.startswith("https://upload.wikimedia.org/"):
+        if url.startswith("https://"):
             return "\U0001f5bc " + topic.title() + "\nIMG: " + url, ["picture"]
+        return "\U0001f614 I could not find a picture of " + topic + " now. Please try again.", []
     # Instant path: plain sums need no AI
     sum_text = history[-1]["content"].strip(" =?").replace("\u00d7", "*").replace("\u00f7", "/")
     if re.fullmatch(r"[\d\s.+*/()%-]+", sum_text) and re.search(r"\d\s*[+*/%-]", sum_text):
@@ -128,7 +142,7 @@ def run_agent(history):
         if not msg.get("tool_calls"):
             text = msg.get("content") or "Please ask again."
             for m in messages:
-                if isinstance(m, dict) and m.get("role") == "tool" and str(m.get("content")).startswith("https://upload.wikimedia.org/"):
+                if isinstance(m, dict) and m.get("role") == "tool" and str(m.get("content")).startswith("https://"):
                     text += "\nIMG: " + m["content"]
             return text, used
         messages.append(msg)
@@ -306,7 +320,7 @@ function showPictures(d) {
   d.textContent = parts.shift();
   parts.forEach(p => {
     const url = p.split("\\n")[0].trim();
-    if (!url.startsWith("https://upload.wikimedia.org/")) return;
+    if (!/^https:\\/\\/[a-z.-]+\\.wikimedia\\.org\\//.test(url)) return;
     const img = document.createElement("img");
     img.src = url;
     img.alt = "Picture from Wikipedia";
